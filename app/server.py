@@ -1,6 +1,5 @@
 import os
 import sys
-from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, BackgroundTasks
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,20 +20,7 @@ from core.workflow import (
 from core.state import deck_path, deck_exists
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Auto-generate decks on startup so they are ready when you open the notebook
-    if deepseek_configured():
-        # We only start generation if auth is likely available; the NotebookLM client
-        # will fail fast if not authenticated.
-        try:
-            await generate_all_decks(force=False)
-        except Exception:
-            pass
-    yield
-
-
-app = FastAPI(title="World Briefing Tool", lifespan=lifespan)
+app = FastAPI(title="World Briefing Tool")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
