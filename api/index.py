@@ -127,3 +127,9 @@ async def analyze_youtube(req: YouTubeRequest):
         context=f"This is a transcript from the YouTube video: '{data.get('title')}'.",
     )
     return {"title": data.get("title", "Unknown"), "summary": summary}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)
