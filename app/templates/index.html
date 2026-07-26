@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World Briefing Decks</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>World Briefing Decks</h1>
+            <p class="subtitle">AI + News + Geopolitics — NotebookLM slide decks, auto-generated</p>
+        </header>
+
+        {% if not api_ready %}
+        <div class="alert alert-warning">
+            ⚠️ Deepseek API key not configured. Set <code>DEEPSEEK_API_KEY</code> in <code>.env</code>.
+        </div>
+        {% endif %}
+
+        <div class="alert alert-info">
+            ℹ️ First run: authenticate NotebookLM with <code>notebooklm login</code> in your terminal.
+        </div>
+
+        <div class="actions">
+            <button onclick="generateAll()" class="btn-primary">Generate All 3 Decks</button>
+            <button onclick="refreshStatus()" class="btn-secondary">Refresh Status</button>
+        </div>
+
+        <div class="deck-grid" id="deck-grid">
+            {% for deck in decks %}
+            <div class="deck-card">
+                <div class="deck-header">
+                    <h2>{{ deck.topic }}</h2>
+                    <span class="badge {% if deck.deck_path %}badge-ready{% else %}badge-pending{% endif %}">
+                        {{ 'Ready' if deck.deck_path else 'Not Ready' }}
+                    </span>
+                </div>
+                <p class="deck-desc">NotebookLM notebook with YouTube + news sources on {{ deck.topic }}.</p>
+
+                <div class="source-list">
+                    {% if deck.sources %}
+                    <small>{{ deck.sources | length }} sources</small>
+                    <ul>
+                        {% for src in deck.sources[:3] %}
+                        <li><a href="{{ src.url }}" target="_blank">{{ src.title }}</a></li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+
+                <div class="deck-actions">
+                    {% if deck.notebook_id %}
+                    <a href="/api/decks/open/{{ deck.topic }}" target="_blank" class="btn btn-secondary">Open NotebookLM</a>
+                    {% endif %}
+                    {% if deck.deck_path %}
+                    <a href="/api/decks/download/{{ deck.topic }}" class="btn btn-primary">Download Deck</a>
+                    {% endif %}
+                    <button onclick="generateTopic('{{ deck.topic }}')" class="btn btn-secondary">Regenerate</button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="manual-tools">
+            <h2>Manual Tools</h2>
+            <div class="tool-card">
+                <h3>Analyze YouTube Video</h3>
+                <div class="input-group">
+                    <input type="url" id="yt-url" placeholder="https://www.youtube.com/watch?v=..." />
+                    <button onclick="analyzeYoutube()">Summarize</button>
+                </div>
+                <div id="yt-result" class="result hidden"></div>
+            </div>
+        </div>
+
+        <footer>
+            <p>Powered by Deepseek + NotebookLM</p>
+        </footer>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script>
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 4000);
+        }
+
+        async function refreshStatus() {
+            const res = await fetch('/api/decks');
+            const data = await res.json();
+            const grid = document.getElementById('deck-grid');
+            grid.innerHTML = data.decks.map(deck => {
+                const sourcesHtml = deck.sources && deck.sources.length
+                    ? `<small>${deck.sources.length} sources</small><ul>${deck.sources.slice(0,3).map(s => `<li><a href="${s.url}" target="_blank">${s.title}</a></li>`).join('')}</ul>`
+                    : '';
+                return `
+                    <div class="deck-card">
+                        <div class="deck-header">
+                            <h2>${deck.topic}</h2>
+                            <span class="badge ${deck.deck_path ? 'badge-ready' : 'badge-pending'}">
+                                ${deck.deck_path ? 'Ready' : 'Not Ready'}
+                            </span>
+                        </div>
+                        <p class="deck-desc">NotebookLM notebook with YouTube + news sources on ${deck.topic}.</p>
+                        <div class="source-list">${sourcesHtml}</div>
+                        <div class="deck-actions">
+                            ${deck.notebook_id ? `<a href="/api/decks/open/${deck.topic}" target="_blank" class="btn btn-secondary">Open NotebookLM</a>` : ''}
+                            ${deck.deck_path ? `<a href="/api/decks/download/${deck.topic}" class="btn btn-primary">Download Deck</a>` : ''}
+                            <button onclick="generateTopic('${deck.topic}')" class="btn btn-secondary">Regenerate</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function generateAll() {
+            showToast('Generating all 3 NotebookLM decks in background... This may take a few minutes.');
+            await fetch('/api/decks/generate', { method: 'POST' });
+        }
+
+        async function generateTopic(topic) {
+            showToast(`Generating ${topic} NotebookLM deck...`);
+            await fetch(`/api/decks/generate/${topic}`, { method: 'POST' });
+        }
+
+        async function analyzeYoutube() {
+            const url = document.getElementById('yt-url').value.trim();
+            if (!url) return alert('Please enter a YouTube URL');
+            const el = document.getElementById('yt-result');
+            el.classList.remove('hidden');
+            el.innerHTML = '<div class="loading">Summarizing...</div>';
+            try {
+                const res = await fetch('/api/youtube', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const data = await res.json();
+                el.innerHTML = data.error
+                    ? `<div class="error">${data.error}</div>`
+                    : `<h4>${data.title}</h4><div class="summary">${markedSummary(data.summary)}</div>`;
+            } catch (e) {
+                el.innerHTML = `<div class="error">${e.message}</div>`;
+            }
+        }
+
+        function markedSummary(text) {
+            return text
+                .replace(/### (.+)/g, '<h4>$1</h4>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/\n/g, '<br/>');
+        }
+    </script>
+</body>
+</html>
