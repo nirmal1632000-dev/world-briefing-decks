@@ -1,7 +1,7 @@
 import os
 import sys
 from fastapi import FastAPI, Request, BackgroundTasks
-from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ from core.workflow import (
     TOPIC_ORDER,
 )
 from core.state import deck_path, deck_exists
+from core import survey_store
 
 
 app = FastAPI(title="World Briefing Tool")
@@ -127,6 +128,39 @@ async def analyze_youtube(req: YouTubeRequest):
         context=f"This is a transcript from the YouTube video: '{data.get('title')}'.",
     )
     return {"title": data.get("title", "Unknown"), "summary": summary}
+
+
+@app.get("/survey", response_class=HTMLResponse)
+async def survey(request: Request):
+    return templates.TemplateResponse("survey.html", {"request": request})
+
+
+@app.post("/api/survey/submit")
+async def survey_submit(request: Request):
+    payload = await request.json()
+    if not isinstance(payload, dict):
+        return {"status": "error", "message": "Invalid payload"}
+    if (payload.get("answers") or {}).get("consent") != "Yes":
+        return {"status": "error", "message": "Consent is required."}
+    survey_store.save_response(payload)
+    return {"status": "ok", "count": survey_store.count_responses()}
+
+
+@app.get("/api/survey/responses.csv", response_class=PlainTextResponse)
+async def survey_responses_csv():
+    csv_text = survey_store.to_csv()
+    if not csv_text:
+        return PlainTextResponse("No responses yet.\n", status_code=404)
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="survey_responses.csv"'},
+    )
+
+
+@app.get("/api/survey/count")
+async def survey_count():
+    return {"count": survey_store.count_responses()}
 
 
 if __name__ == "__main__":
