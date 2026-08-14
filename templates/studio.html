@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotebookLM Studio</title>
+<link rel="stylesheet" href="/static/studio.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <h1>NotebookLM Studio</h1>
+  </div>
+  <div class="status" id="status">
+    <span class="pill pill-wait">checking session…</span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="ask">Multi-prompt</button>
+  <button class="tab" data-tab="build">Book → study pack</button>
+  <button class="tab" data-tab="bulk">Bulk notebooks</button>
+  <button class="tab" data-tab="jobs">Jobs</button>
+</nav>
+
+<main>
+
+<!-- ================= MULTI-PROMPT ================= -->
+<section class="panel active" id="tab-ask">
+  <p class="lede">Fire many questions at many notebooks at once. Every question runs as its own
+  conversation, so answers stay independent.</p>
+
+  <div class="grid">
+    <div class="col">
+      <label class="field-label">
+        Notebooks
+        <button class="mini" id="reload-notebooks">reload</button>
+      </label>
+      <div class="notebook-list" id="notebook-list">
+        <div class="empty">Loading notebooks…</div>
+      </div>
+      <div class="row">
+        <button class="mini" id="select-all-nb">select all</button>
+        <button class="mini" id="select-none-nb">clear</button>
+        <span class="hint" id="nb-count"></span>
+      </div>
+    </div>
+
+    <div class="col">
+      <label class="field-label" for="questions">Prompts — one per line</label>
+      <textarea id="questions" rows="12" placeholder="Summarise the core argument in 10 bullet points
+What are the 5 hardest concepts here, and explain each simply
+Give me 20 exam-style questions with answers
+What does this contradict in mainstream thinking?
+Build a 7-day revision schedule from these sources"></textarea>
+      <label class="check">
+        <input type="checkbox" id="save-notes"> Save every answer as a note in the notebook
+      </label>
+      <div class="row">
+        <label class="inline">Parallel calls
+          <input type="number" id="ask-concurrency" value="4" min="1" max="10">
+        </label>
+        <button class="primary" id="run-ask">Run prompts</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= STUDY PACK ================= -->
+<section class="panel" id="tab-build">
+  <p class="lede">Point it at a book, PDF, or set of links. It creates the notebook, waits for
+  ingestion, then generates the whole study pack in parallel and downloads everything.</p>
+
+  <div class="grid">
+    <div class="col">
+      <label class="field-label" for="pack-title">Notebook title</label>
+      <input type="text" id="pack-title" placeholder="Organic Chemistry — Clayden">
+
+      <label class="field-label" for="pack-urls">Source URLs / YouTube — one per line</label>
+      <textarea id="pack-urls" rows="5" placeholder="https://youtube.com/watch?v=…
+https://en.wikipedia.org/wiki/…"></textarea>
+
+      <label class="field-label" for="pack-files">Upload files (PDF, EPUB, DOCX, audio, images)</label>
+      <input type="file" id="pack-files" multiple>
+      <div class="uploaded" id="uploaded-list"></div>
+
+      <label class="field-label" for="pack-text">Or paste raw text as a source</label>
+      <textarea id="pack-text" rows="4" placeholder="Paste chapter text, notes, anything…"></textarea>
+
+      <label class="field-label" for="pack-questions">Questions to answer afterwards (optional)</label>
+      <textarea id="pack-questions" rows="3" placeholder="One per line"></textarea>
+    </div>
+
+    <div class="col">
+      <label class="field-label">Outputs to generate</label>
+      <div class="output-grid" id="output-grid"></div>
+      <div class="row">
+        <button class="mini" id="preset-reading">reading-ready preset</button>
+        <button class="mini" id="preset-all">everything</button>
+        <button class="mini" id="preset-none">clear</button>
+      </div>
+
+      <label class="field-label">Options</label>
+      <div class="opts">
+        <label class="inline">Deck format
+          <select id="opt-slide-format">
+            <option value="">default</option>
+            <option value="detailed_deck">detailed</option>
+            <option value="presenter_slides">presenter</option>
+          </select>
+        </label>
+        <label class="inline">Deck file
+          <select id="opt-deck-format">
+            <option value="pdf">PDF</option>
+            <option value="pptx">PPTX</option>
+          </select>
+        </label>
+        <label class="inline">Audio style
+          <select id="opt-audio-format">
+            <option value="">default</option>
+            <option value="deep_dive">deep dive</option>
+            <option value="brief">brief</option>
+            <option value="critique">critique</option>
+            <option value="debate">debate</option>
+          </select>
+        </label>
+        <label class="inline">Audio length
+          <select id="opt-audio-length">
+            <option value="">default</option>
+            <option value="short">short</option>
+            <option value="long">long</option>
+          </select>
+        </label>
+        <label class="inline">Quiz difficulty
+          <select id="opt-quiz-difficulty">
+            <option value="">default</option>
+            <option value="easy">easy</option>
+            <option value="medium">medium</option>
+            <option value="hard">hard</option>
+          </select>
+        </label>
+        <label class="inline">Quiz size
+          <select id="opt-quiz-quantity">
+            <option value="">default</option>
+            <option value="fewer">fewer</option>
+            <option value="standard">standard</option>
+          </select>
+        </label>
+        <label class="inline">Language
+          <input type="text" id="opt-language" value="en" size="4">
+        </label>
+        <label class="inline">Parallel outputs
+          <input type="number" id="opt-gen-concurrency" value="3" min="1" max="6">
+        </label>
+      </div>
+
+      <label class="field-label" for="opt-instructions">Extra instructions applied to every output</label>
+      <textarea id="opt-instructions" rows="3" placeholder="Aim at a first-year undergraduate. Emphasise worked examples."></textarea>
+
+      <button class="primary wide" id="run-pack">Build study pack</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BULK ================= -->
+<section class="panel" id="tab-bulk">
+  <p class="lede">One line per notebook. Use <code>Title | url1, url2</code> to attach sources, or just a
+  title on its own. Lines starting with <code>#</code> are ignored.</p>
+
+  <div class="grid">
+    <div class="col">
+      <label class="field-label" for="bulk-text">Bulk entry</label>
+      <textarea id="bulk-text" rows="14" placeholder="# Semester 1 — one notebook per subject
+Thermodynamics | https://youtube.com/watch?v=aaa, https://en.wikipedia.org/wiki/Thermodynamics
+Linear Algebra | https://youtube.com/watch?v=bbb
+Organic Chemistry
+Microeconomics | https://example.edu/notes.pdf"></textarea>
+      <div class="row">
+        <button class="mini" id="preview-bulk">preview</button>
+        <label class="inline">Notebooks at a time
+          <input type="number" id="bulk-concurrency" value="2" min="1" max="5">
+        </label>
+      </div>
+      <div class="preview" id="bulk-preview"></div>
+    </div>
+
+    <div class="col">
+      <label class="field-label">Outputs for every notebook</label>
+      <div class="output-grid" id="bulk-output-grid"></div>
+      <div class="row">
+        <button class="mini" id="bulk-preset-reading">reading-ready preset</button>
+        <button class="mini" id="bulk-preset-none">clear</button>
+      </div>
+      <p class="warn">Heads up: each notebook can take several minutes. Twenty notebooks with six
+      outputs each is a long run — start small and confirm it behaves before scaling up.</p>
+      <button class="primary wide" id="run-bulk">Create all notebooks</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= JOBS ================= -->
+<section class="panel" id="tab-jobs">
+  <div class="grid jobs-grid">
+    <div class="col">
+      <label class="field-label">
+        Runs
+        <button class="mini" id="reload-jobs">refresh</button>
+      </label>
+      <div class="job-list" id="job-list"><div class="empty">No runs yet.</div></div>
+    </div>
+    <div class="col">
+      <div id="job-detail"><div class="empty">Select a run to see progress.</div></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="/static/studio.js"></script>
+</body>
+</html>
